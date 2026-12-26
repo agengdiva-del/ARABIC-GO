@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-arabic: "Noto Naskh Arabic", "Amiri", serif;
+  --color-emerald-brand: #0E6B47;
+  --color-emerald-dark: #0A5337;
+  --color-gold-brand: #D89B38;
+  --color-sand-bg: #F6F5EF;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #F6F5EF;
+    color: #172822;
+  }
+}
+
+.font-arabic {
+  font-family: var(--font-arabic);
+  direction: rtl;
+  line-height: 1.75;
+}
+
+.islamic-tile-pattern {
+  background-color: #F7F3E6;
+  background-image: radial-gradient(circle at 1px 1px, rgba(216, 155, 56, 0.22) 1px, transparent 0),
+    radial-gradient(circle at 12px 12px, rgba(14, 107, 71, 0.12) 1.5px, transparent 0);
+  background-size: 24px 24px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom scrollbar for horizontal category chips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Android / iOS APK safe-area insets */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+button, a {
+  -webkit-tap-highlight-color: transparent;
+}

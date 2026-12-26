@@ -1,0 +1,8 @@
+{
+  "name": "ArabicGo",
+  "description": "Aplikasi belajar bahasa Arab interaktif lengkap dengan latihan huruf hijaiyah, kosakata bergambar, percakapan, kuis interaktif, dan pelacak progres harian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

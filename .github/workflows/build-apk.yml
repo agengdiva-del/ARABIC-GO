@@ -1,0 +1,152 @@
+name: Build Android APK (ArabicGo)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build ArabicGo APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web app (Vite)
+        run: npm run build
+
+      - name: Install Capacitor & configure Android project
+        run: |
+          npm install --no-save --legacy-peer-deps @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Apply ArabicGo APK logo, adaptive icons, splash & theme
+        run: |
+          RES_SRC="resources/android-res"
+          RES_DST="android/app/src/main/res"
+
+          if [ -d "$RES_SRC" ]; then
+            for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+              mkdir -p "$RES_DST/mipmap-${density}"
+              cp -f "$RES_SRC/mipmap-${density}/ic_launcher.png" "$RES_DST/mipmap-${density}/ic_launcher.png"
+              cp -f "$RES_SRC/mipmap-${density}/ic_launcher_round.png" "$RES_DST/mipmap-${density}/ic_launcher_round.png"
+              cp -f "$RES_SRC/mipmap-${density}/ic_launcher_foreground.png" "$RES_DST/mipmap-${density}/ic_launcher_foreground.png"
+            done
+
+            mkdir -p "$RES_DST/drawable" "$RES_DST/drawable-land" "$RES_DST/drawable-port"
+            cp -f "$RES_SRC/drawable/splash.png" "$RES_DST/drawable/splash.png"
+            cp -f "$RES_SRC/drawable/splash.png" "$RES_DST/drawable-port/splash.png"
+            cp -f "$RES_SRC/drawable/splash_land.png" "$RES_DST/drawable-land/splash.png"
+          fi
+
+          # Set adaptive icon background to exact ArabicGo emerald (#086843)
+          mkdir -p "$RES_DST/values"
+          cat > "$RES_DST/values/ic_launcher_background.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#086843</color>
+          </resources>
+          EOF
+
+          # Ensure adaptive icon xml uses foreground PNG + emerald background
+          mkdir -p "$RES_DST/mipmap-anydpi-v26"
+          cat > "$RES_DST/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+          cp -f "$RES_DST/mipmap-anydpi-v26/ic_launcher.xml" "$RES_DST/mipmap-anydpi-v26/ic_launcher_round.xml"
+
+          # Brand app name & colors
+          cat > "$RES_DST/values/colors.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="colorPrimary">#0E6B47</color>
+              <color name="colorPrimaryDark">#086843</color>
+              <color name="colorAccent">#D89B38</color>
+          </resources>
+          EOF
+
+          cat > "$RES_DST/values/strings.xml" <<'EOF'
+          <?xml version='1.0' encoding='utf-8'?>
+          <resources>
+              <string name="app_name">ArabicGo</string>
+              <string name="title_activity_main">ArabicGo</string>
+              <string name="package_name">com.arabicgo.app</string>
+              <string name="custom_url_scheme">com.arabicgo.app</string>
+          </resources>
+          EOF
+
+          # Ensure microphone & internet permissions are present safely
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            if ! grep -q "android.permission.RECORD_AUDIO" "$MANIFEST"; then
+              sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application|' "$MANIFEST"
+            fi
+          fi
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x android/gradlew
+
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p apk-output
+          cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/ArabicGo-debug.apk
+          ls -lh apk-output/ArabicGo-debug.apk
+
+      - name: Upload ArabicGo APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArabicGo-APK
+          path: apk-output/ArabicGo-debug.apk
+          retention-days: 30
+
+      - name: Publish Release APK on version tag (v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ArabicGo ${{ github.ref_name }}
+          body: |
+            Rilis otomatis APK Android **ArabicGo**.
+            Unduh berkas `ArabicGo-debug.apk` di bawah lalu pasang di perangkat Android Anda.
+          files: apk-output/ArabicGo-debug.apk
